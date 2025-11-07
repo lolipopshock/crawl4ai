@@ -37,6 +37,11 @@ def load_config() -> Dict:
         config["llm"]["api_key"] = llm_api_key
         logging.info("LLM API key loaded from LLM_API_KEY environment variable")
     
+    # Enable API key authentication if CRAWL4AI_API_KEY is set
+    if os.environ.get("CRAWL4AI_API_KEY"):
+        config["security"]["api_key_enabled"] = True
+        logging.info("API key authentication enabled via CRAWL4AI_API_KEY environment variable")
+    
     return config
 
 def setup_logging(config: Dict) -> None:

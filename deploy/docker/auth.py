@@ -3,7 +3,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Dict, Optional
 from jwt import JWT, jwk_from_dict
 from jwt.utils import get_int_from_datetime
-from fastapi import Depends, HTTPException
+from fastapi import Depends, HTTPException, Request
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from pydantic import EmailStr
 from pydantic.main import BaseModel
@@ -13,6 +13,7 @@ instance = JWT()
 security = HTTPBearer(auto_error=False)
 SECRET_KEY = os.environ.get("SECRET_KEY", "mysecret")
 ACCESS_TOKEN_EXPIRE_MINUTES = 60
+API_KEY = os.environ.get("CRAWL4AI_API_KEY", "")
 
 def get_jwk_from_secret(secret: str):
     """Convert a secret string into a JWK object."""
@@ -42,10 +43,28 @@ def verify_token(credentials: HTTPAuthorizationCredentials = Depends(security)) 
         raise HTTPException(status_code=401, detail="Invalid or expired token")
 
 
-def get_token_dependency(config: Dict):
-    """Return the token dependency if JWT is enabled, else a function that returns None."""
+def verify_api_key(request: Request) -> Dict:
+    """Verify the API key from the x-api-key header."""
+    api_key = request.headers.get("x-api-key")
+    
+    if not API_KEY:
+        return None
+    
+    if not api_key:
+        raise HTTPException(status_code=401, detail="API key required")
+    
+    if api_key != API_KEY:
+        raise HTTPException(status_code=401, detail="Invalid API key")
+    
+    return {"authenticated": True}
 
-    if config.get("security", {}).get("jwt_enabled", False):
+
+def get_token_dependency(config: Dict):
+    """Return the appropriate authentication dependency based on config."""
+    
+    if config.get("security", {}).get("api_key_enabled", False):
+        return verify_api_key
+    elif config.get("security", {}).get("jwt_enabled", False):
         return verify_token
     else:
         return lambda: None
